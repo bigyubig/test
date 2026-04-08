@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>音樂點擊遊戲 - Music Click Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #game-container {
+            position: relative;
+            width: 400px;
+            height: 600px;
+            background: rgba(0, 0, 0, 0.8);
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+
+        #game-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .score-display {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .combo-display {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: #ffd700;
+            font-size: 20px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .hit-line {
+            position: absolute;
+            bottom: 100px;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, transparent, #fff, transparent);
+            opacity: 0.6;
+        }
+
+        #start-screen, #game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            pointer-events: auto;
+        }
+
+        #game-over-screen {
+            display: none;
+        }
+
+        h1 {
+            color: #fff;
+            font-size: 36px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px #667eea;
+        }
+
+        .btn {
+            padding: 15px 40px;
+            font-size: 20px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            margin: 10px;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .btn:active {
+            transform: translateY(-1px);
+        }
+
+        .instructions {
+            color: #ccc;
+            font-size: 16px;
+            margin: 20px;
+            text-align: center;
+            line-height: 1.6;
+        }
+
+        .final-score {
+            color: #ffd700;
+            font-size: 48px;
+            font-weight: bold;
+            margin: 20px 0;
+        }
+
+        .stats {
+            color: #fff;
+            font-size: 18px;
+            margin: 10px 0;
+        }
+
+        .feedback {
+            position: absolute;
+            font-size: 32px;
+            font-weight: bold;
+            animation: feedbackPop 0.5s ease-out forwards;
+            pointer-events: none;
+        }
+
+        @keyframes feedbackPop {
+            0% {
+                opacity: 1;
+                transform: scale(0.5) translateY(0);
+            }
+            50% {
+                transform: scale(1.2) translateY(-20px);
+            }
+            100% {
+                opacity: 0;
+                transform: scale(1) translateY(-40px);
+            }
+        }
+
+        .perfect { color: #ffd700; }
+        .great { color: #00ff00; }
+        .good { color: #00bfff; }
+        .miss { color: #ff4444; }
+
+        #click-area {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 150px;
+            pointer-events: auto;
+            z-index: 15;
+            cursor: pointer;
+        }
+
+        .lane-indicator {
+            position: absolute;
+            bottom: 120px;
+            width: 80px;
+            height: 60px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+            transform: translateX(-50%);
+        }
+
+        .lane-active {
+            border-color: #fff;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.8);
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+        
+        <div id="ui-layer">
+            <div class="score-display">分數：<span id="score">0</span></div>
+            <div class="combo-display">連擊：<span id="combo">0</span>x</div>
+            <div class="hit-line"></div>
+            
+            <div class="lane-indicator" id="lane-0" style="left: 25%;"></div>
+            <div class="lane-indicator" id="lane-1" style="left: 50%;"></div>
+            <div class="lane-indicator" id="lane-2" style="left: 75%;"></div>
+        </div>
+
+        <div id="click-area"></div>
+
+        <div id="start-screen">
+            <h1>🎵 音樂點擊遊戲</h1>
+            <p class="instructions">
+                當音符落到白色線時<br>
+                按下對應的按鍵或點擊區域<br>
+                <br>
+                <strong>按鍵:</strong><br>
+                左道: D | 中道: F | 右道: J<br>
+                <br>
+                或點擊底部對應區域
+            </p>
+            <button class="btn" onclick="startGame()">開始遊戲</button>
+        </div>
+
+        <div id="game-over-screen">
+            <h1>遊戲結束</h1>
+            <div class="final-score" id="final-score">0</div>
+            <div class="stats">最高連擊: <span id="max-combo">0</span>x</div>
+            <div class="stats">Perfect: <span id="perfect-count">0</span></div>
+            <div class="stats">Great: <span id="great-count">0</span></div>
+            <div class="stats">Good: <span id="good-count">0</span></div>
+            <div class="stats">Miss: <span id="miss-count">0</span></div>
+            <button class="btn" onclick="startGame()">再玩一次</button>
+        </div>
+    </div>
+
+    <script>
+        // 遊戲變數
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const clickArea = document.getElementById('click-area');
+        
+        let gameRunning = false;
+        let score = 0;
+        let combo = 0;
+        let maxCombo = 0;
+        let notes = [];
+        let noteSpeed = 300; // pixels per second
+        let spawnRate = 1000; // ms between spawns
+        let lastSpawnTime = 0;
+        let gameTime = 0;
+        
+        // 統計數據
+        let stats = {
+            perfect: 0,
+            great: 0,
+            good: 0,
+            miss: 0
+        };
+
+        // 軌道設定
+        const lanes = [
+            { x: 0.25, key: 'd', pressed: false },
+            { x: 0.50, key: 'f', pressed: false },
+            { x: 0.75, key: 'j', pressed: false }
+        ];
+
+        const hitLineY = 500;
+        const hitZone = 50; // 判定區域大小
+
+        // 初始化畫布
+        function resizeCanvas() {
+            canvas.width = 400;
+            canvas.height = 600;
+        }
+        resizeCanvas();
+
+        // 音符類別
+        class Note {
+            constructor(lane) {
+                this.lane = lane;
+                this.x = lanes[lane].x * canvas.width;
+                this.y = -30;
+                this.radius = 25;
+                this.active = true;
+                this.color = this.getLaneColor(lane);
+            }
+
+            getLaneColor(lane) {
+                const colors = ['#ff6b6b', '#4ecdc4', '#ffe66d'];
+                return colors[lane];
+            }
+
+            update(deltaTime) {
+                this.y += noteSpeed * deltaTime;
+                
+                // 檢查是否錯過
+                if (this.y > canvas.height + 30 && this.active) {
+                    this.active = false;
+                    handleMiss(this.x, this.y);
+                }
+            }
+
+            draw() {
+                if (!this.active) return;
+
+                // 繪製光暈
+                const gradient = ctx.createRadialGradient(
+                    this.x, this.y, 0,
+                    this.x, this.y, this.radius * 1.5
+                );
+                gradient.addColorStop(0, this.color);
+                gradient.addColorStop(0.5, this.color + '80');
+                gradient.addColorStop(1, 'transparent');
+
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius * 1.5, 0, Math.PI * 2);
+                ctx.fillStyle = gradient;
+                ctx.fill();
+
+                // 繪製音符本體
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                
+                // 高光
+                ctx.beginPath();
+                ctx.arc(this.x - 8, this.y - 8, 8, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+                ctx.fill();
+            }
+
+            isHit() {
+                const distance = Math.abs(this.y - hitLineY);
+                return distance < hitZone;
+            }
+
+            getHitQuality() {
+                const distance = Math.abs(this.y - hitLineY);
+                if (distance < 15) return 'perfect';
+                if (distance < 30) return 'great';
+                if (distance < hitZone) return 'good';
+                return 'miss';
+            }
+        }
+
+        // 鍵盤輸入處理
+        document.addEventListener('keydown', (e) => {
+            if (!gameRunning) return;
+            
+            const key = e.key.toLowerCase();
+            lanes.forEach((lane, index) => {
+                if (lane.key === key && !lane.pressed) {
+                    lane.pressed = true;
+                    activateLane(index);
+                    checkHit(index);
+                }
+            });
+        });
+
+        document.addEventListener('keyup', (e) => {
+            const key = e.key.toLowerCase();
+            lanes.forEach((lane, index) => {
+                if (lane.key === key) {
+                    lane.pressed = false;
+                    deactivateLane(index);
+                }
+            });
+        });
+
+        // 點擊輸入處理
+        clickArea.addEventListener('mousedown', (e) => {
+            if (!gameRunning) return;
+            
+            const rect = clickArea.getBoundingClientRect();
+            const gameRect = document.getElementById('game-container').getBoundingClientRect();
+            const x = e.clientX - gameRect.left;
+            const laneWidth = gameRect.width / 3;
+            const laneIndex = Math.floor(x / laneWidth);
+            
+            if (laneIndex >= 0 && laneIndex < 3) {
+                lanes[laneIndex].pressed = true;
+                activateLane(laneIndex);
+                checkHit(laneIndex);
+            }
+        });
+
+        clickArea.addEventListener('mouseup', () => {
+            lanes.forEach((lane, index) => {
+                lane.pressed = false;
+                deactivateLane(index);
+            });
+        });
+
+        clickArea.addEventListener('mouseleave', () => {
+            lanes.forEach((lane, index) => {
+                lane.pressed = false;
+                deactivateLane(index);
+            });
+        });
+
+        function activateLane(laneIndex) {
+            const indicator = document.getElementById(`lane-${laneIndex}`);
+            indicator.classList.add('lane-active');
+        }
+
+        function deactivateLane(laneIndex) {
+            const indicator = document.getElementById(`lane-${laneIndex}`);
+            indicator.classList.remove('lane-active');
+        }
+
+        function checkHit(laneIndex) {
+            let hitNote = null;
+            
+            for (let note of notes) {
+                if (note.lane === laneIndex && note.active && note.isHit()) {
+                    hitNote = note;
+                    break;
+                }
+            }
+
+            if (hitNote) {
+                const quality = hitNote.getHitQuality();
+                hitNote.active = false;
+                handleHit(hitNote.x, hitNote.y, quality);
+            } else {
+                // 空擊懲罰
+                combo = 0;
+                updateUI();
+            }
+        }
+
+        function handleHit(x, y, quality) {
+            const points = {
+                perfect: 100,
+                great: 50,
+                good: 25
+            };
+
+            score += points[quality] * (1 + Math.floor(combo / 10));
+            combo++;
+            stats[quality]++;
+            
+            if (combo > maxCombo) {
+                maxCombo = combo;
+            }
+
+            showFeedback(x, y, quality.toUpperCase());
+            updateUI();
+        }
+
+        function handleMiss(x, y) {
+            combo = 0;
+            stats.miss++;
+            showFeedback(x, y, 'MISS');
+            updateUI();
+        }
+
+        function showFeedback(x, y, text) {
+            const feedback = document.createElement('div');
+            feedback.className = `feedback ${text.toLowerCase()}`;
+            feedback.textContent = text;
+            feedback.style.left = `${x}px`;
+            feedback.style.top = `${y}px`;
+            feedback.style.transform = 'translateX(-50%)';
+            
+            document.getElementById('game-container').appendChild(feedback);
+            
+            setTimeout(() => {
+                feedback.remove();
+            }, 500);
+        }
+
+        function updateUI() {
+            document.getElementById('score').textContent = score;
+            document.getElementById('combo').textContent = combo;
+        }
+
+        function spawnNote() {
+            const lane = Math.floor(Math.random() * 3);
+            notes.push(new Note(lane));
+        }
+
+        function update(deltaTime) {
+            if (!gameRunning) return;
+
+            gameTime += deltaTime;
+
+            // 生成音符
+            if (gameTime - lastSpawnTime > spawnRate) {
+                spawnNote();
+                lastSpawnTime = gameTime;
+                
+                // 隨著時間增加難度
+                if (spawnRate > 400) {
+                    spawnRate -= 10;
+                }
+                if (noteSpeed < 600) {
+                    noteSpeed += 5;
+                }
+            }
+
+            // 更新音符
+            notes.forEach(note => note.update(deltaTime));
+            notes = notes.filter(note => note.active || note.y < canvas.height + 50);
+        }
+
+        function draw() {
+            // 清空畫布
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 繪製軌道線
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+            ctx.lineWidth = 2;
+            for (let i = 1; i < 3; i++) {
+                const x = (canvas.width / 3) * i;
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, canvas.height);
+                ctx.stroke();
+            }
+
+            // 繪製判定線
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(0, hitLineY);
+            ctx.lineTo(canvas.width, hitLineY);
+            ctx.stroke();
+
+            // 繪製音符
+            notes.forEach(note => note.draw());
+
+            // 繪製軌道指示器光效
+            lanes.forEach((lane, index) => {
+                if (lane.pressed) {
+                    const x = lane.x * canvas.width;
+                    const gradient = ctx.createLinearGradient(x, hitLineY - 50, x, hitLineY + 50);
+                    gradient.addColorStop(0, 'transparent');
+                    gradient.addColorStop(0.5, lane.getLaneColor(index) + '40');
+                    gradient.addColorStop(1, 'transparent');
+                    
+                    ctx.fillStyle = gradient;
+                    ctx.fillRect(x - 40, hitLineY - 50, 80, 100);
+                }
+            });
+        }
+
+        let lastTime = 0;
+        function gameLoop(timestamp) {
+            const deltaTime = (timestamp - lastTime) / 1000;
+            lastTime = timestamp;
+
+            if (deltaTime < 0.1) { // 防止過大的 delta time
+                update(deltaTime);
+                draw();
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function startGame() {
+            // 重置遊戲狀態
+            gameRunning = true;
+            score = 0;
+            combo = 0;
+            maxCombo = 0;
+            notes = [];
+            gameTime = 0;
+            lastSpawnTime = 0;
+            spawnRate = 1000;
+            noteSpeed = 300;
+            stats = { perfect: 0, great: 0, good: 0, miss: 0 };
+
+            // 隱藏選單
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('game-over-screen').style.display = 'none';
+
+            updateUI();
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+
+            // 遊戲時間限制（可選）
+            setTimeout(endGame, 60000); // 60 秒遊戲時間
+        }
+
+        function endGame() {
+            gameRunning = false;
+            
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('max-combo').textContent = maxCombo;
+            document.getElementById('perfect-count').textContent = stats.perfect;
+            document.getElementById('great-count').textContent = stats.great;
+            document.getElementById('good-count').textContent = stats.good;
+            document.getElementById('miss-count').textContent = stats.miss;
+            
+            document.getElementById('game-over-screen').style.display = 'flex';
+        }
+
+        // 初始繪製
+        draw();
+    </script>
+</body>
+</html>
